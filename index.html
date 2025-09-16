@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HTML Previewer with Save Slots</title>
+  <style>
+    body { margin: 0; font-family: sans-serif; display: flex; height: 100vh; }
+    #editor { width: 50%; height: 100%; padding: 10px; box-sizing: border-box; }
+    #preview { width: 50%; height: 100%; border: none; }
+    #controls { position: fixed; top: 10px; left: 10px; z-index: 10; background: rgba(255,255,255,0.9); padding: 5px; border-radius: 8px; }
+    button, select { margin: 2px; }
+  </style>
+</head>
+<body>
+  <div id="controls">
+    <input type="file" id="fileInput" accept=".html,.htm">
+    <button id="openBtn">Open HTML file</button>
+    <button id="pasteBtn">Paste HTML</button>
+    <button id="updateBtn">Update Preview</button>
+    <button id="downloadBtn">Download Edited HTML</button>
+    <button id="newTabBtn">Preview in New Tab</button>
+    <br>
+    <label for="slotSelect">Save Slot:</label>
+    <select id="slotSelect">
+      <option value="slot1">Slot 1</option>
+      <option value="slot2">Slot 2</option>
+      <option value="slot3">Slot 3</option>
+    </select>
+    <button id="saveSlotBtn">Save</button>
+    <button id="loadSlotBtn">Load</button>
+    <button id="resetSlotBtn">Clear</button>
+  </div>
+  <textarea id="editor" placeholder="Type or paste HTML here..."></textarea>
+  <iframe id="preview"></iframe>
+
+  <script>
+    const editor = document.getElementById('editor');
+    const preview = document.getElementById('preview');
+    const fileInput = document.getElementById('fileInput');
+    const slotSelect = document.getElementById('slotSelect');
+
+    function updatePreview() {
+      const blob = new Blob([editor.value], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      preview.src = url;
+
+      // Auto-save current editor into "autosave"
+      localStorage.setItem("autosave", editor.value);
+    }
+
+    // Load autosave on startup
+    if (localStorage.getItem("autosave")) {
+      editor.value = localStorage.getItem("autosave");
+      updatePreview();
+    }
+
+    document.getElementById('updateBtn').onclick = updatePreview;
+
+    document.getElementById('newTabBtn').onclick = () => {
+      const blob = new Blob([editor.value], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank');
+    };
+
+    document.getElementById('openBtn').onclick = () => fileInput.click();
+
+    fileInput.onchange = (e) => {
+      const file = e.target.files[0];
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          editor.value = evt.target.result;
+          updatePreview();
+        };
+        reader.readAsText(file);
+      }
+    };
+
+    document.getElementById('pasteBtn').onclick = async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        editor.value = text;
+        updatePreview();
+      } catch (err) {
+        alert('Clipboard paste failed. Use Ctrl/Cmd + V inside the editor.');
+      }
+    };
+
+    editor.addEventListener('paste', () => setTimeout(updatePreview, 100));
+    editor.addEventListener('input', () => updatePreview());
+
+    document.getElementById('downloadBtn').onclick = () => {
+      const blob = new Blob([editor.value], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'edited.html';
+      a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    // Save to slot
+    document.getElementById('saveSlotBtn').onclick = () => {
+      const slot = slotSelect.value;
+      localStorage.setItem(slot, editor.value);
+      alert(`Saved to ${slot}`);
+    };
+
+    // Load from slot
+    document.getElementById('loadSlotBtn').onclick = () => {
+      const slot = slotSelect.value;
+      if (localStorage.getItem(slot)) {
+        editor.value = localStorage.getItem(slot);
+        updatePreview();
+        alert(`Loaded from ${slot}`);
+      } else {
+        alert(`No data saved in ${slot}`);
+      }
+    };
+
+    // Clear slot
+    document.getElementById('resetSlotBtn').onclick = () => {
+      const slot = slotSelect.value;
+      localStorage.removeItem(slot);
+      alert(`Cleared ${slot}`);
+    };
+  </script>
+</body>
+</html>
